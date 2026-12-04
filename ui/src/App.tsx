@@ -3,6 +3,7 @@ import ProcedureResult from "./components/ProcedureResult";
 import "./components/ProcedureResult.css";
 import { useResponsive } from "./useResponsive";
 import { handleInput } from "./core/engine";
+import { evaluateRun } from "./core/score";
 import {
   initialState,
   newInvestigationTicket,
@@ -288,7 +289,14 @@ function getReportMeasurements(state: SimState) {
 
   const mistakes = state.runLog.filter((event) => event.decision === "DENY");
 
-  const score = Math.max(0, 10 - mistakes.length);
+  const score =
+  state.result?.totalScore ??
+  evaluateRun(
+    state.runLog,
+    state.scenario
+      ? getScenarioProcedureCommands(state.scenario).length
+      : 0
+  ).totalScore;
 
   return {
     score,

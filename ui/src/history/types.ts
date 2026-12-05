@@ -27,11 +27,15 @@ export type ScenarioAttemptRecord = {
 
   completion: "PASS" | "FAIL" | null;
 
-  score: number | null;
+score: number | null;
 
-  mistakes: number;
+mistakes: number;
 
-  startedAt: string;
+procedureHelpOpenedCount?: number;
+
+procedureHelpUsedDuring?: string[];
+
+startedAt: string;
 
   endedAt: string;
 

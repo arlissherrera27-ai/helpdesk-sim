@@ -302,7 +302,7 @@ function getReportMeasurements(state: SimState) {
     score,
     completedProcedureCount: completedProcedures.length,
     mistakeCount: mistakes.length,
-    assistanceCount: state.procedureHelpUsedDuring.length,
+    assistanceCount: state.procedureHelpOpenedCount,
     assessmentIntegrity: state.assessmentIntegrity,
   };
 }
@@ -892,28 +892,10 @@ const isAcceptedProcedure =
   out.decision.plan.kind !== "QuitAttemptToLobby" &&
   out.decision.plan.kind !== "ViewScorecard";
 
-const expectedStepDuringHelp =
-  procedureHelpPinned && state.mode === "practice"
-    ? getCurrentExpectedProcedureLabel(state)
-    : null;
-
 if (isAcceptedProcedure) {
   setProcedureHelpPinned(false);
   setShowMobileProcedureHelp(false);
 }
-
-const finalStepDuringHelp =
-  procedureHelpPinned &&
-  state.mode === "practice" &&
-  out.state.executionState === "SCORECARD" &&
-  out.decision.kind === "ALLOW" &&
-  out.decision.plan.kind !== "ReadOnly"
-    ? getPreviewStepLabel(
-        out.decision.plan.kind
-          .replace(/([a-z])([A-Z])/g, "$1_$2")
-          .toLowerCase()
-      )
-    : null;
 
 const commandTime = new Date().toISOString();
 
@@ -1116,16 +1098,7 @@ if (playlistRunToAdvance !== null) {
   return;
 }
 
-setState({
-  ...out.state,
-  procedureHelpUsedDuring: [
-    ...new Set([
-      ...out.state.procedureHelpUsedDuring,
-      ...(expectedStepDuringHelp ? [expectedStepDuringHelp] : []),
-      ...(finalStepDuringHelp ? [finalStepDuringHelp] : []),
-    ]),
-  ],
-});
+setState(out.state);
 
     setLog((prev) => {
       const selectedScenario = scenarioTree
@@ -4402,15 +4375,32 @@ onClick={() => {
           "Procedure Help\nOpening Procedure Help will be recorded as assistance on your scorecard."
         }
         aria-label="Procedure Help"
-        onClick={() => {
-          if (isMobile) {
-            setProcedureHelpPinned(true);
-            setShowMobileProcedureHelp(true);
-            return;
-          }
+onClick={() => {
+  if (!procedureHelpPinned) {
+    const expectedProcedure =
+      getCurrentExpectedProcedureLabel(state);
 
-          setProcedureHelpPinned((current) => !current);
-        }}
+    setState((current) => ({
+      ...current,
+      procedureHelpOpenedCount:
+        current.procedureHelpOpenedCount + 1,
+      procedureHelpUsedDuring: [
+        ...new Set([
+          ...current.procedureHelpUsedDuring,
+          ...(expectedProcedure ? [expectedProcedure] : []),
+        ]),
+      ],
+    }));
+  }
+
+  if (isMobile) {
+    setProcedureHelpPinned(true);
+    setShowMobileProcedureHelp(true);
+    return;
+  }
+
+  setProcedureHelpPinned((current) => !current);
+}}
         style={{
           width: "30px",
           height: "30px",
@@ -4721,7 +4711,11 @@ onClick={() => {
     marginBottom: SPACE.sm,
   }}
 >
-  {state.result?.completion ?? "—"}
+  {state.result?.completion === "PASS"
+  ? state.procedureHelpOpenedCount > 0
+    ? "Assisted Completion PASS"
+    : "Independent PASS"
+  : state.result?.completion ?? "—"}
 </div>
 
 <div

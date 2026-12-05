@@ -21,15 +21,17 @@ export default function AttemptDetailPage({
   const scenarioLabel =
     getScenarioLabel(attempt.scenarioId);
 
-  const resultLabel =
+const resultLabel =
   attempt.endReason === "takeover"
     ? "Senior Technician Takeover"
     : attempt.status === "completed"
       ? attempt.completion === "FAIL"
         ? "Failed Attempt"
-        : attempt.mistakes === 0
-          ? "Perfect Run"
-          : "Successful Run"
+        : attempt.procedureHelpOpenedCount === undefined
+          ? "PASS — Assistance Unrecorded"
+          : attempt.procedureHelpOpenedCount > 0
+            ? "Assisted Completion PASS"
+            : "Independent PASS"
       : attempt.endReason === "restart"
         ? "Restart"
         : "Quit";
@@ -39,8 +41,13 @@ export default function AttemptDetailPage({
       ? "—"
       : `${attempt.score}/10`;
 
-  const startedLabel =
-    new Date(attempt.startedAt).toLocaleString();
+const assistanceLabel =
+  attempt.procedureHelpOpenedCount === undefined
+    ? "Assistance unrecorded"
+    : `Procedure Help Opened: ${attempt.procedureHelpOpenedCount} time(s)`;
+
+const startedLabel =
+  new Date(attempt.startedAt).toLocaleString();
 
   const endedLabel =
     new Date(attempt.endedAt).toLocaleString();
@@ -171,10 +178,22 @@ function getProcedureDisplayLabel(
               label: "Score",
               value: scoreLabel,
             },
-            {
-              label: "Mistakes",
-              value: attempt.mistakes.toString(),
-            },
+{
+  label: "Mistakes",
+  value: attempt.mistakes.toString(),
+},
+{
+  label: "Assistance",
+  value: assistanceLabel,
+},
+{
+  label: "Procedure Help Used During",
+  value:
+    attempt.procedureHelpUsedDuring === undefined
+      ? "Unrecorded"
+      : attempt.procedureHelpUsedDuring.join(", ") ||
+        "None recorded.",
+},
           ].map((item) => (
             <div
               key={item.label}

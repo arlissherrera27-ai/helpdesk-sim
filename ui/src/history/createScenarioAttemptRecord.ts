@@ -59,6 +59,10 @@ return {
           (event) => event.decision === "DENY"
         ).length,
 
+    procedureHelpOpenedCount: state.procedureHelpOpenedCount,
+
+    procedureHelpUsedDuring: [...state.procedureHelpUsedDuring],
+
     startedAt: options.startedAt,
 
     endedAt: options.endedAt,

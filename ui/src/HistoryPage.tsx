@@ -339,15 +339,17 @@ sortedPlaylistRuns.length === 0 ? (
             attempt.scenarioId
           );
 
-        const resultLabel =
+const resultLabel =
   attempt.endReason === "takeover"
     ? "Senior Technician Takeover"
     : attempt.status === "completed"
       ? attempt.completion === "FAIL"
         ? "Failed Attempt"
-        : attempt.mistakes === 0
-          ? "Perfect Run"
-          : "Successful Run"
+        : attempt.procedureHelpOpenedCount === undefined
+          ? "PASS — Assistance Unrecorded"
+          : attempt.procedureHelpOpenedCount > 0
+            ? "Assisted Completion PASS"
+            : "Independent PASS"
       : attempt.endReason === "restart"
         ? "Restart"
         : "Quit";

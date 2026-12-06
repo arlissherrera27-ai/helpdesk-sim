@@ -42,9 +42,9 @@ const resultLabel =
       : `${attempt.score}/10`;
 
 const assistanceLabel =
-  attempt.procedureHelpOpenedCount === undefined
+  attempt.procedureHelpUsedDuring === undefined
     ? "Assistance unrecorded"
-    : `Procedure Help Opened: ${attempt.procedureHelpOpenedCount} time(s)`;
+    : `Procedures Assisted: ${attempt.procedureHelpUsedDuring.length}`;
 
 const startedLabel =
   new Date(attempt.startedAt).toLocaleString();
@@ -161,15 +161,17 @@ function getProcedureDisplayLabel(
           }}
         >
           {[
-            {
-              label: "Mode",
-              value:
-                attempt.mode === "practice"
-                  ? "Practice"
-                  : attempt.mode === "investigation"
-                    ? "Investigation"
-                    : "Assessment",
-            },
+{
+  label: "Mode",
+  value:
+    attempt.assessmentIntegrity === "converted_to_practice"
+      ? "Assessment → Practice"
+      : attempt.mode === "practice"
+        ? "Practice"
+        : attempt.mode === "investigation"
+          ? "Investigation"
+          : "Assessment",
+},
             {
               label: "Result",
               value: resultLabel,

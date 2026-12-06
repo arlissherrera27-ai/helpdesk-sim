@@ -423,11 +423,13 @@ const resultLabel =
                 fontSize: TEXT.detail,
               }}
             >
-              {attempt.mode === "practice"
-                ? "Practice"
-                : attempt.mode === "investigation"
-                  ? "Investigation"
-                  : "Assessment"}
+{attempt.assessmentIntegrity === "converted_to_practice"
+  ? "Assessment → Practice"
+  : attempt.mode === "practice"
+    ? "Practice"
+    : attempt.mode === "investigation"
+      ? "Investigation"
+      : "Assessment"}
             </div>
 
             <div

@@ -302,7 +302,7 @@ function getReportMeasurements(state: SimState) {
     score,
     completedProcedureCount: completedProcedures.length,
     mistakeCount: mistakes.length,
-    assistanceCount: state.procedureHelpOpenedCount,
+    assistanceCount: state.procedureHelpUsedDuring.length,
     assessmentIntegrity: state.assessmentIntegrity,
   };
 }
@@ -862,7 +862,7 @@ function abandonPlaylistRun(
 
 
   const showProcedureHelp =
-    mode === "practice" &&
+    (mode === "practice" || mode === "assessment") &&
     !showSelector &&
     !log.includes("Select a scenario to begin") &&
     state.scenario !== null &&
@@ -4034,9 +4034,10 @@ onClick={() => {
     >
       <button
         type="button"
-        onClick={() => {
-          setShowMobileProcedureHelp(false);
-        }}
+onClick={() => {
+  setProcedureHelpPinned(false);
+  setShowMobileProcedureHelp(false);
+}}
         style={{
           ...BUTTON.secondary,
           width: "100%",
@@ -4371,17 +4372,41 @@ onClick={() => {
     {showProcedureHelp && (
       <button
         type="button"
-        title={
-          "Procedure Help\nOpening Procedure Help will be recorded as assistance on your scorecard."
-        }
-        aria-label="Procedure Help"
+title={
+  mode === "assessment"
+    ? "Procedure Help\nRequires switching to Practice Mode."
+    : "Procedure Help\nAssisted procedures will be recorded on your scorecard."
+}
+aria-label="Procedure Help"
 onClick={() => {
-  if (!procedureHelpPinned) {
-    const expectedProcedure =
-      getCurrentExpectedProcedureLabel(state);
+  if (mode === "assessment") {
+    const confirmed = window.confirm(
+      "Opening Procedure Help will convert this assessment to Practice Mode. Continue?"
+    );
 
-    setState((current) => ({
+    if (!confirmed) {
+      return;
+    }
+
+    setScenarioValidationReport(null);
+  } else if (procedureHelpPinned) {
+    setProcedureHelpPinned(false);
+    setShowMobileProcedureHelp(false);
+    return;
+  }
+
+  setState((current) => {
+    const expectedProcedure =
+      getCurrentExpectedProcedureLabel(current);
+
+    return {
       ...current,
+      ...(current.mode === "assessment"
+        ? {
+            mode: "practice",
+            assessmentIntegrity: "converted_to_practice",
+          }
+        : {}),
       procedureHelpOpenedCount:
         current.procedureHelpOpenedCount + 1,
       procedureHelpUsedDuring: [
@@ -4390,16 +4415,11 @@ onClick={() => {
           ...(expectedProcedure ? [expectedProcedure] : []),
         ]),
       ],
-    }));
-  }
+    };
+  });
 
-  if (isMobile) {
-    setProcedureHelpPinned(true);
-    setShowMobileProcedureHelp(true);
-    return;
-  }
-
-  setProcedureHelpPinned((current) => !current);
+  setProcedureHelpPinned(true);
+  setShowMobileProcedureHelp(isMobile);
 }}
         style={{
           width: "30px",
@@ -4766,30 +4786,32 @@ onClick={() => {
           Scorecard
         </h3>
 
-        <div style={{ marginTop: SPACE.lg, color: COLORS.body }}>
-        <strong>Mode:</strong>{" "}
-        {mode === "practice"
-          ? "Practice"
-          : mode === "investigation"
-            ? "Investigation"
-            : "Assessment"}
-        </div>
+<div style={{ marginTop: SPACE.lg, color: COLORS.body }}>
+  <strong>Original Mode:</strong>{" "}
+  {reportMeasurements.assessmentIntegrity === "converted_to_practice"
+    ? "Assessment"
+    : mode === "practice"
+      ? "Practice"
+      : mode === "investigation"
+        ? "Investigation"
+        : "Assessment"}
+</div>
 
-      {mode !== "investigation" && (
-        <div
-          style={{
-            marginTop: SPACE.md,
-            color: COLORS.body,
-          }}
-        >
-          <strong>Assessment Status:</strong>{" "}
-          {mode === "practice"
-            ? "Remained in Practice"
-            : reportMeasurements.assessmentIntegrity === "maintained"
-              ? "Maintained"
-              : "Converted to Practice"}
-        </div>
-      )}
+<div style={{ marginTop: SPACE.md, color: COLORS.body }}>
+  <strong>Final Mode:</strong>{" "}
+  {mode === "practice"
+    ? "Practice"
+    : mode === "investigation"
+      ? "Investigation"
+      : "Assessment"}
+</div>
+
+<div style={{ marginTop: SPACE.md, color: COLORS.body }}>
+  <strong>Session Status:</strong>{" "}
+  {reportMeasurements.assessmentIntegrity === "converted_to_practice"
+    ? "Converted"
+    : "Unchanged"}
+</div>
       </div>
     </div>
   </section>
@@ -4882,9 +4904,7 @@ onClick={() => {
     fontSize: TEXT.detail,
   }}
 >
-  {reportMeasurements.assistanceCount > 0
-    ? `Procedure Help Opened: ${reportMeasurements.assistanceCount} time(s)`
-    : "Procedure Help Opened: 0 times"}
+{`Procedures Assisted: ${reportMeasurements.assistanceCount}`}
 </div>
       </section>
     </div>

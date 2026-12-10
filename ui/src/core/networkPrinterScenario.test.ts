@@ -1,4 +1,5 @@
 import { handleInput } from "./engine";
+import { parseCommand } from "./parse";
 import { getScenarioProcedureCommands, getScenarioProcedureOutput, getSuccessfulScenarioProcedureCount } from "./scenarioRegistry";
 import { initialState } from "./state";
 import type { SimMode, SimState } from "./types";
@@ -155,6 +156,7 @@ function runFull(mode: SimMode): void {
 
     if (index === 8) {
       equal(input, "ping 192.168.1.60", "Printer ping procedure did not expose the actual command");
+      equal(parseCommand(input).kind, command, "Printer ping was not recognized by the normal parser");
       const roundTripAnnotation = presentation.annotations.find((annotation) => annotation.id === "printer-p09-roundtrip");
       const lossAnnotation = presentation.annotations.find((annotation) => annotation.id === "printer-p09-loss-note");
       assert(roundTripAnnotation?.targetLineId === "printer-p09-summary", "Printer round-trip annotation is attached incorrectly");

@@ -82,3 +82,11 @@ export function lookupCommandDef(token: string): KnownVerb | null {
 
   return null;
 }
+
+export function getProcedureCommandAliases(
+  command: string,
+): string[] {
+  return Object.entries(procedureAliases)
+    .filter(([, target]) => target === command)
+    .map(([alias]) => alias);
+}

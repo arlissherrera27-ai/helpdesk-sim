@@ -18,12 +18,13 @@
 
 .procedure-result__label {
   margin-bottom: 4px;
-  color: #9aa4b2;
+  color: #93c5fd;
+  font-weight: 700;
 }
 
 .procedure-result__system-title {
   margin-bottom: 4px;
-  color: #f5f7fb;
+  color: #22c55e;
   font-weight: 700;
 }
 
@@ -41,11 +42,12 @@
 .procedure-result__technical-lines {
   display: grid;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .procedure-result__line-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
   min-width: 0;
@@ -78,6 +80,7 @@
   padding: 6px 0;
   border: 0;
   background: transparent;
+  color: #5eead4;
 }
 
 .procedure-result__toggle:hover,
@@ -122,7 +125,15 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 640px) {
+@container (min-width: 641px) {
+  .procedure-result__technical-lines[data-annotations-visible="true"]
+  .procedure-result__line-row {
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 0.65fr);
+  }
+}
+
+@container (max-width: 640px) {
   .procedure-result__line-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

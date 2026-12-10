@@ -25,6 +25,99 @@ for (const [rawInput, kind] of [
   assertCommand(rawInput, { kind, readOnly: false });
 }
 
+const approvedMappings = [
+  ["cmd", "open_command_prompt"],
+  ["cmd.exe", "open_command_prompt"],
+  ["open command prompt", "open_command_prompt"],
+  ["powershell", "open_powershell"],
+  ["powershell.exe", "open_powershell"],
+  ["open powershell", "open_powershell"],
+  ["dsa.msc", "open_active_directory"],
+  ["open active directory", "open_active_directory"],
+  ["taskmgr", "inspect_task_manager"],
+  ["taskmgr.exe", "inspect_task_manager"],
+  ["open task manager", "inspect_task_manager"],
+  ["inspect task manager", "inspect_task_manager"],
+  ["resmon", "inspect_resource_monitor"],
+  ["resmon.exe", "inspect_resource_monitor"],
+  ["open resource monitor", "inspect_resource_monitor"],
+  ["inspect resource monitor", "inspect_resource_monitor"],
+  ["ping 192.168.1.60", "ping_printer"],
+  ["ping printer", "ping_printer"],
+  ["ms-settings:network-status", "check_network_status"],
+  ["get-psdrive -psprovider filesystem", "check_disk_space"],
+  ["explorer.exe shell:mycomputerfolder", "check_disk_space"],
+  ["shutdown /r /t 0", "restart_workstation"],
+  ["open kb-204", "open_kb_204"],
+  ["open kb 204", "open_kb_204"],
+  ["open kb-205", "open_kb_app_connectivity"],
+  ["open kb 205", "open_kb_app_connectivity"],
+] as const;
+
+for (const [input, kind] of approvedMappings) {
+  assertCommand(input, { kind, readOnly: false });
+}
+
+const winRunPrefixes = [
+  "win+r",
+  "win + r",
+  "win+ r",
+  "win +r",
+  "windows+r",
+  "windows + r",
+  "windows+ r",
+  "windows +r",
+] as const;
+const winRunCommands = [
+  ["cmd", "open_command_prompt"],
+  ["cmd.exe", "open_command_prompt"],
+  ["powershell", "open_powershell"],
+  ["powershell.exe", "open_powershell"],
+  ["dsa.msc", "open_active_directory"],
+  ["taskmgr", "inspect_task_manager"],
+  ["taskmgr.exe", "inspect_task_manager"],
+  ["resmon", "inspect_resource_monitor"],
+  ["resmon.exe", "inspect_resource_monitor"],
+  ["ms-settings:network-status", "check_network_status"],
+  ["explorer.exe shell:mycomputerfolder", "check_disk_space"],
+] as const;
+
+for (const prefix of winRunPrefixes) {
+  for (const [command, kind] of winRunCommands) {
+    assertCommand(`${prefix} ${command}`, { kind, readOnly: false });
+  }
+}
+
+for (const controlKey of ["ctrl", "control"] as const) {
+  for (const escapeKey of ["esc", "escape"] as const) {
+    for (const firstPlusBefore of ["", " "] as const) {
+      for (const firstPlusAfter of ["", " "] as const) {
+        for (const secondPlusBefore of ["", " "] as const) {
+          for (const secondPlusAfter of ["", " "] as const) {
+            const input =
+              `${controlKey}${firstPlusBefore}+${firstPlusAfter}` +
+              `shift${secondPlusBefore}+${secondPlusAfter}${escapeKey}`;
+
+            assertCommand(input, {
+              kind: "inspect_task_manager",
+              readOnly: false,
+            });
+          }
+        }
+      }
+    }
+  }
+}
+
+assertCommand("WINDOWS + R TASKMGR.EXE", {
+  kind: "inspect_task_manager",
+  readOnly: false,
+});
+assertCommand("CONTROL + SHIFT + ESCAPE", {
+  kind: "inspect_task_manager",
+  readOnly: false,
+});
+
 assertCommand("ipconfig /check wifi", {
   kind: "unknown",
   rawInput: "ipconfig /check wifi",
@@ -37,10 +130,7 @@ assertCommand("ping 192.168.1.2", {
   kind: "unknown",
   rawInput: "ping 192.168.1.2",
 });
-assertCommand("ping 192.168.1.60", {
-  kind: "unknown",
-  rawInput: "ping 192.168.1.60",
-});
+assertCommand("ping 192.168.1.60", { kind: "ping_printer", readOnly: false });
 assertCommand("nslookup google.com 1.1.1.1", {
   kind: "unknown",
   rawInput: "nslookup google.com 1.1.1.1",
@@ -96,3 +186,49 @@ assertCommand("check wifi / ignored", {
   kind: "check_wifi_status",
   readOnly: false,
 });
+
+for (const rawInput of [
+  "ipconfig/all",
+  "ipconfig/renew",
+  "ipconfig/displaydns",
+  "ipconfig|all",
+  "ipconfig,all",
+  "ipconfig-all",
+  "nslookup/google.com",
+  "nslookup|google.com",
+  "nslookup,google.com",
+  "ping/192.168.1.1",
+  "cmd /c",
+  "cmd /garbage",
+  "taskmgr /garbage",
+  "powershell /garbage",
+  "shutdown /garbage",
+  "Win+R",
+  "Win+R unknowncommand",
+  "Win+R/taskmgr",
+  "Win+R,taskmgr",
+  "Ctrl+Shift+Esc / garbage",
+  "Ctrl+Shift+Esc,garbage",
+  "garbage / cmd",
+  "garbage / Win+R taskmgr",
+  "password reset",
+  "clear old emails",
+  "check mailbox",
+] as const) {
+  assertCommand(rawInput, { kind: "unknown", rawInput });
+}
+
+assertCommand("remove saved password", {
+  kind: "remove_outdated_credential",
+  readOnly: false,
+});
+assertCommand("verify_login", { kind: "test_sign_in", readOnly: false });
+assertCommand("verify login", { kind: "test_sign_in", readOnly: false });
+assertCommand("confirm_account_access", { kind: "test_sign_in", readOnly: false });
+assertCommand("confirm account access", { kind: "test_sign_in", readOnly: false });
+assertCommand("confirm_vpn_connection", { kind: "confirm_connection", readOnly: false });
+assertCommand("confirm vpn connection", { kind: "confirm_connection", readOnly: false });
+assertCommand("test_vpn_connection", { kind: "confirm_connection", readOnly: false });
+assertCommand("test vpn connection", { kind: "confirm_connection", readOnly: false });
+assertCommand("check_application_status", { kind: "check_app_status", readOnly: false });
+assertCommand("check application status", { kind: "check_app_status", readOnly: false });

@@ -14,14 +14,17 @@ import { runInvestigationValidation, runScenarioValidation } from "./scenarioVal
 
 const scenarioId = "computer_running_slowly_memory_leak";
 const selectCommand = "select computer running slowly memory leak";
+const lobbyHelp = handleInput(initialState(), "help");
+assert(lobbyHelp.message.includes("replace with valid ID"), "Lobby help did not clarify scenario ID selection.");
+assert(lobbyHelp.message.includes("scenario chooser"), "Lobby help omitted the scenario chooser alternative.");
 const steps = [
   ["verify user", "verify_identity"],
   ["check computer speed", "test_performance"],
   ["reboot computer", "restart_workstation"],
   ["retest computer speed", "test_performance"],
   ["open this pc", "check_disk_space"],
-  ["ctrl + shift + esc", "inspect_task_manager"],
-  ["resmon.exe", "inspect_resource_monitor"],
+  ["Win+R taskmgr", "inspect_task_manager"],
+  ["Win+R resmon", "inspect_resource_monitor"],
   ["open kb-206", "review_application_support_information"],
   ["safely close application", "safely_close_application"],
   ["install company sync tool 2.4.2", "install_software_update"],
@@ -172,12 +175,18 @@ const aliasCases = [
   ["check system resources", "inspect_task_manager"],
   ["review task manager", "inspect_task_manager"],
   ["ctrl + shift + esc", "inspect_task_manager"],
+  ["taskmgr", "inspect_task_manager"],
+  ["taskmgr.exe", "inspect_task_manager"],
+  ["win+r taskmgr", "inspect_task_manager"],
+  ["win+r taskmgr.exe", "inspect_task_manager"],
   ["inspect resource monitor", "inspect_resource_monitor"],
   ["open resource monitor", "inspect_resource_monitor"],
   ["check memory and disk activity", "inspect_resource_monitor"],
   ["review resource monitor", "inspect_resource_monitor"],
   ["resmon.exe", "inspect_resource_monitor"],
   ["resmon", "inspect_resource_monitor"],
+  ["win+r resmon", "inspect_resource_monitor"],
+  ["win+r resmon.exe", "inspect_resource_monitor"],
   ["review application support information", "review_application_support_information"],
   ["check for known application issues", "review_application_support_information"],
   ["review company sync tool support information", "review_application_support_information"],
@@ -227,13 +236,16 @@ for (let index = 0; index < steps.length; index += 1) {
 }
 
 const initialStateBeforeIdentity = start("practice");
+assert(handleInput(initialStateBeforeIdentity, "Win+R taskmgr").decision.kind === "DENY", "Task Manager Run alias bypassed required procedure order.");
 assert(handleInput(initialStateBeforeIdentity, "restart_workstation").decision.kind === "DENY", "Restart bypassed initial performance evidence.");
+assert(handleInput(initialStateBeforeIdentity, "shutdown /r /t 0").decision.kind === "DENY", "Shutdown alias bypassed initial performance evidence.");
 assert(handleInput(initialStateBeforeIdentity, "install_software_update").decision.kind === "DENY", "Update installation bypassed authorization and safe closure.");
 assert(handleInput(initialStateBeforeIdentity, "check_software_version").decision.kind === "DENY", "Corrected version was accessible before installation.");
 assert(handleInput(initialStateBeforeIdentity, "verify_system_resource_utilization").decision.kind === "DENY", "Technical verification bypassed the update and version verification.");
 
 const afterIdentity = handleInput(initialStateBeforeIdentity, "verify_identity").state;
 assert(handleInput(afterIdentity, "restart_workstation").decision.kind === "DENY", "Restart bypassed the initial performance check.");
+assert(handleInput(afterIdentity, "shutdown /r /t 0").decision.kind === "DENY", "Shutdown alias bypassed the initial performance check.");
 
 function runThrough(mode: SimMode, count: number): SimState {
   let state = start(mode);

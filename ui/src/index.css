@@ -32,6 +32,22 @@
 }
 
 #root {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: center;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+#root:not(:has(> .app-shell)) {
+  width: 1126px;
+  border-inline: 1px solid var(--border);
+}
+
+.app-shell {
   width: 1126px;
   max-width: 100%;
   margin: 0 auto;
@@ -41,6 +57,11 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+
+.app-shell--active-simulator {
+  width: 100%;
+  max-width: none;
 }
 
 body {
@@ -91,4 +112,169 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
+
+/* Active troubleshooting workspace */
+
+.active-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.active-conversation-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.active-conversation-heading {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  flex-shrink: 0;
+}
+
+.active-conversation-log {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.active-evidence-panel {
+  min-width: 0;
+  border-top: 1px solid #2a2a2a;
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+
+.active-evidence-content {
+  min-width: 0;
+}
+
+.active-ticket-panel,
+.active-command-panel {
+  flex-shrink: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.active-conversation-panel {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.conversation-procedure-divider {
+  border-top: 1px solid #2a2a2a;
+  padding-top: 16px;
+  margin-top: 16px;
+}
+
+/* Wider screens */
+
+@media (min-width: 1000px) {
+.app-shell--active-simulator {
+  height: auto;
+}
+
+  .app-shell--active-simulator > header {
+    flex-shrink: 0;
+  }
+
+.active-conversation-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.active-workspace-grid {
+  grid-template-columns:
+    minmax(0, 1fr) minmax(240px, 26%);
+  gap: 22px;
+  align-items: start;
+}
+
+.active-conversation-log {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow-y: visible;
+  padding-right: 0;
+}
+
+  .active-evidence-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-top: none;
+    border-left: 1px solid #2a2a2a;
+    padding-top: 0;
+    padding-left: 22px;
+  }
+
+.active-evidence-content {
+  min-width: 0;
+  overflow-y: visible;
+}
+}
+
+/* Available desktop working height */
+
+@media (min-width: 1000px) and (min-height: 650px) {
+  .app-shell--active-simulator {
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .app-shell--active-simulator > header {
+    flex-shrink: 0;
+  }
+
+  .active-conversation-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 180px;
+    min-height: 180px;
+  }
+
+  .active-workspace-grid {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .active-conversation-log {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+
+  .active-evidence-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .active-evidence-content {
+    min-width: 0;
+    overflow-y: visible;
+  }
+}
+
+/* Smaller screen spacing */
+
+@media (max-width: 767px) {
+  .active-workspace-grid {
+    gap: 12px;
+  }
+
+  .active-evidence-panel {
+    padding-top: 12px;
+  }
+
+  .conversation-procedure-divider {
+    padding-top: 12px;
+    margin-top: 12px;
+  }
 }

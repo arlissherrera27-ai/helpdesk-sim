@@ -40,7 +40,8 @@ import {
   getPreviewStepLabel,
   getScenarioTypeDisplayLabel,
 } from "./core/scenarioTree";
-import { COMMAND_ALIASES } from "./core/parse";
+import { COMMAND_ALIASES, parseCommand } from "./core/parse";
+import { getProcedureCommandAliases } from "./core/commandRegistry";
 import {
   getScenarioProcedureCommands,
   getSuccessfulScenarioProcedureCount,
@@ -107,12 +108,22 @@ import {
   trackPlaylistScenarioIncluded,
 } from "./analytics/trainingEvents";
 
-const INVESTIGATION_SCENARIO_LABELS = [
+const INVESTIGATION_SCENARIO_LABELS = new Set<string>([
   "Second Monitor — Display Adapter Code 43",
   "Email Client Won't Open — Corrupted Profile",
   "Classic Outlook — Working Offline",
   "Computer Running Slowly",
-] as const;
+]);
+
+const CURRENT_STANDARD_SCENARIO_IDS: ReadonlySet<string> = new Set([
+  "dhcp_apipa_troubleshooting",
+  "dns_lookup_website_not_opening",
+  "active_directory_locked_employee_account",
+  "network_printer_not_printing",
+  "tcp_port_connectivity",
+  "active_network_connections_application_port_conflict",
+  "computer_running_slowly_memory_leak",
+]);
 
 function pickRandomInvestigationScenario() {
   const eligibleScenarios = scenarioTree
@@ -120,8 +131,9 @@ function pickRandomInvestigationScenario() {
     .flatMap((branch) => branch.scenarios)
     .filter(
       (scenario) =>
-        INVESTIGATION_SCENARIO_LABELS.some(
-          (label) => label === scenario.label
+        (
+          INVESTIGATION_SCENARIO_LABELS.has(scenario.label) ||
+          CURRENT_STANDARD_SCENARIO_IDS.has(scenario.id)
         ) && Boolean(scenario.selectCommand)
     );
 
@@ -153,22 +165,66 @@ type ConversationLogItem = string | ConversationProcedureResult;
 function renderConversationItem(
   item: ConversationLogItem,
   index: number,
-  currentMode: SimState["mode"]
+  currentMode: SimState["mode"],
+  annotationsVisible: boolean,
+  onAnnotationsVisibilityChange: (visible: boolean) => void
 ) {
-  if (typeof item === "string") {
-    return item === "" ? (
-      <div key={index} style={{ height: "10px" }} />
-    ) : (
-      <div key={index} style={{ marginBottom: "4px" }}>
-        {item}
-      </div>
-    );
+if (typeof item === "string") {
+  if (item === "") {
+    return <div key={index} style={{ height: "10px" }} />;
   }
+
+  return (
+  <div
+    key={index}
+    className={
+      item.startsWith("Last completed procedure:")
+        ? "conversation-procedure-divider"
+        : undefined
+    }
+    style={{ marginBottom: "4px" }}
+  >
+    {item.split("\n").map((line, lineIndex) => {
+      const participant = line.match(
+        /^(Customer:|Agent:|System:)/
+      )?.[0];
+
+      const participantColor =
+        participant === "Customer:" ? COLORS.primary :
+        participant === "Agent:" ? COLORS.assessment :
+        participant === "System:" ? COLORS.success :
+        COLORS.body;
+
+      return (
+        <span key={lineIndex}>
+          {lineIndex > 0 && "\n"}
+
+          {participant ? (
+            <>
+              <span style={{
+                color: participantColor,
+                fontWeight: 700,
+              }}>
+                {participant}
+              </span>
+              {line.slice(participant.length)}
+            </>
+          ) : line}
+        </span>
+      );
+    })}
+  </div>
+);
+}
 
   const { presentation } = item;
 
   return (
-    <div key={index} style={{ marginBottom: SPACE.md, minWidth: 0 }}>
+    <div
+  key={index}
+  className="conversation-procedure-divider"
+  style={{ marginBottom: SPACE.md, minWidth: 0 }}
+>
       <ProcedureResult
         title={`Last completed procedure:\n${getPreviewStepLabel(presentation.command)}`}
         technicianEntry={presentation.technicianEntry}
@@ -177,6 +233,8 @@ function renderConversationItem(
         technicalLines={presentation.technicalLines}
         annotations={presentation.annotations}
         learnMore={presentation.learnMore}
+        annotationsVisible={annotationsVisible}
+        onAnnotationsVisibilityChange={onAnnotationsVisibilityChange}
         showEducationalContainers={
           item.modeAtExecution === "practice" && currentMode === "practice"
         }
@@ -203,6 +261,101 @@ function getVisibleCommands(state: SimState): string[] {
   }
 
   return [];
+}
+
+function formatProcedureInput(input: string): string {
+  if (input === "ctrl+shift+esc") {
+    return "Ctrl+Shift+Esc";
+  }
+
+  if (input.startsWith("win+r ")) {
+    return `Win+R ${input.slice("win+r ".length)}`;
+  }
+
+  return input
+    .replace(/^get-psdrive/i, "Get-PSDrive")
+    .replace(/-psprovider/i, "-PSProvider")
+    .replace(/\bfilesystem$/i, "FileSystem")
+    .replace(/^test-netconnection/i, "Test-NetConnection");
+}
+
+function getProcedureInputAliases(command: string): string[] {
+  const humanCanonical = command.replaceAll("_", " ");
+  const candidates = [
+    command,
+    humanCanonical,
+    ...Object.entries(COMMAND_ALIASES)
+      .filter(([, target]) => target === command)
+      .map(([alias]) => alias),
+    ...getProcedureCommandAliases(command).flatMap((alias) => [
+      alias.replaceAll("_", " "),
+      alias,
+    ]),
+  ];
+
+  const uniqueCandidates = [...new Set(candidates)].filter((input) => {
+    if (input === command && humanCanonical !== command) {
+      return false;
+    }
+
+    if (
+      input.includes("_") &&
+      parseCommand(input.replaceAll("_", " ")).kind === command
+    ) {
+      return false;
+    }
+
+    if (
+      /^(?:win|windows)\s*\+\s*r\s/.test(input) &&
+      !input.startsWith("win+r ")
+    ) {
+      return false;
+    }
+
+    if (
+      input.startsWith("win+r ") &&
+      input.endsWith(".exe") &&
+      candidates.includes(
+        `win+r ${input.slice("win+r ".length, -".exe".length)}`
+      )
+    ) {
+      return false;
+    }
+
+    const compactShortcut = input.replace(/\s/g, "");
+
+    if (
+      /^(?:ctrl|control)\+shift\+(?:esc|escape)$/.test(
+        compactShortcut
+      ) &&
+      input !== "ctrl+shift+esc"
+    ) {
+      return false;
+    }
+
+    return parseCommand(input).kind === command;
+  });
+
+  const priority = (input: string): number => {
+    if (input === "ctrl+shift+esc") return 0;
+    if (input.startsWith("win+r ")) return 1;
+
+    if (
+      /^(?:cmd(?:\.exe)?|powershell(?:\.exe)?|dsa\.msc|taskmgr(?:\.exe)?|resmon(?:\.exe)?|ms-settings:|get-psdrive|explorer\.exe|shutdown\s|ipconfig(?:\s|$)|ping\s+(?:\d|[^\s.]+\.[^\s.]+)|nslookup(?:\s|$)|test-netconnection|netstat|tasklist)/.test(
+        input
+      )
+    ) {
+      return 2;
+    }
+
+    if (input.startsWith("open ")) return 3;
+    if (input === humanCanonical) return 4;
+    return 5;
+  };
+
+  return [...new Set(uniqueCandidates.map(formatProcedureInput))]
+    .filter((input) => parseCommand(input).kind === command)
+    .sort((left, right) => priority(left.toLowerCase()) - priority(right.toLowerCase()));
 }
 
 function buildLogBlock(message: string): string[] {
@@ -443,6 +596,28 @@ const [attemptStartedAt, setAttemptStartedAt] =
   useState<string | null>(null);
 const [input, setInput] = useState("");
 const [log, setLog] = useState<ConversationLogItem[]>([]);
+
+const [annotationPreference, setAnnotationPreference] =
+  useState<{
+    attemptId: string | null;
+    visible: boolean;
+  }>({
+    attemptId: null,
+    visible: false,
+  });
+
+const currentAttemptId = state.attempt?.id ?? null;
+
+const annotationsVisible =
+  annotationPreference.attemptId === currentAttemptId &&
+  annotationPreference.visible;
+
+function handleAnnotationsVisibilityChange(visible: boolean) {
+  setAnnotationPreference({
+    attemptId: currentAttemptId,
+    visible,
+  });
+}
 
 const [
   scenarioValidationReport,
@@ -836,26 +1011,7 @@ function abandonPlaylistRun(
         {
           command: currentExpectedCommand,
           label: getPreviewStepLabel(currentExpectedCommand),
-          aliases: [
-            ...new Set([
-              currentExpectedCommand,
-              ...(
-                [
-                  "open_command_prompt",
-                  "open_it_knowledge_base",
-                  "open_kb_204",
-                ].includes(currentExpectedCommand)
-                  ? [currentExpectedCommand.replaceAll("_", " ")]
-                  : []
-              ),
-              ...Object.entries(COMMAND_ALIASES)
-                .filter(
-                  ([, mappedCommand]) =>
-                    mappedCommand === currentExpectedCommand
-                )
-                .map(([alias]) => alias),
-            ]),
-          ],
+          aliases: getProcedureInputAliases(currentExpectedCommand),
         },
       ]
     : [];
@@ -1252,38 +1408,45 @@ const STATE4_TEXT = {
   lineHeight: isMobile ? 1.45 : 1.6,
 };
 
+const isActiveSimulatorWorkspace =
+  appView === "simulator" &&
+  state.executionState === "RUNNING";
+
   return (
     <div
+      className={
+        isActiveSimulatorWorkspace
+          ? "app-shell app-shell--active-simulator"
+          : "app-shell"
+      }
       style={{
         minHeight: "100vh",
         display: "flex",
         flexDirection: "column",
-        padding: isMobile ? "16px" : "96px 20px 20px",
+        padding: isMobile ? SPACE.md : `${SPACE.md} ${SPACE.lg} ${SPACE.lg}`,
         fontFamily: "monospace",
         boxSizing: "border-box",
       }}
     >
        <header
       style={{
-        position: isMobile ? "relative" : "fixed",
-top: isMobile ? "auto" : 0,
-left: isMobile ? "auto" : 0,
-right: isMobile ? "auto" : 0,
-zIndex: 100,
-minHeight: "72px",
-display: "flex",
-alignItems: isMobile ? "stretch" : "center",
-justifyContent: "space-between",
-flexDirection: isMobile ? "column" : "row",
-gap: "12px",
-marginBottom: isMobile ? "16px" : 0,
-padding: "12px 16px",
-boxSizing: "border-box",
-border: isMobile ? "1px solid #2a2a2a" : "none",
-borderBottom: "1px solid #2a2a2a",
-borderRadius: isMobile ? "12px" : 0,
-background: "#0b0f14",
-flexWrap: "wrap",
+        position: "relative",
+        minHeight: isMobile ? "auto" : "64px",
+        display: "flex",
+        alignItems: isMobile ? "stretch" : "center",
+        justifyContent: "space-between",
+        flexDirection: isMobile ? "column" : "row",
+        gap: SPACE.sm,
+        marginBottom: SPACE.md,
+        padding: `${SPACE.sm} ${SPACE.md}`,
+        boxSizing: "border-box",
+        borderTop: isMobile ? "1px solid #2a2a2a" : "none",
+        borderRight: isMobile ? "1px solid #2a2a2a" : "none",
+        borderBottom: "1px solid #2a2a2a",
+        borderLeft: isMobile ? "1px solid #2a2a2a" : "none",
+        borderRadius: isMobile ? "12px" : 0,
+        background: "#0b0f14",
+        flexWrap: "wrap",
   }}
       >
         <div
@@ -3124,6 +3287,18 @@ setOpenBranchId(defaultScenarioType?.branches[0]?.tierId ?? null);
   }}
 >
   {scenario.label}
+  {CURRENT_STANDARD_SCENARIO_IDS.has(scenario.id) && (
+    <span
+      title="Updated to V2 standards"
+      style={{
+        color: "#eab308",
+        marginLeft: "6px",
+        fontSize: "12px",
+      }}
+    >
+      ★
+    </span>
+  )}
 </div>
 
       <div
@@ -3556,7 +3731,7 @@ onClick={() => {
     {mode === "practice" ? (
       previewScenarioDetails.previewSteps.map((step, index) => (
         <div
-          key={step}
+          key={`${step}-${index}`}
           style={{
             display: "flex",
             alignItems: "flex-start",
@@ -4072,7 +4247,7 @@ onClick={() => {
         }}
       >
         <div style={{ marginBottom: SPACE.sm, fontWeight: "bold" }}>
-          Parser accepts these expressions:
+          Accepted inputs for this step:
         </div>
 
         {parserAliasHelp.map((item) => (
@@ -4091,24 +4266,25 @@ onClick={() => {
   )}
 {state.executionState === "RUNNING" &&
   !(isMobile && showMobileProcedureHelp) && (
-    <section
-      style={{
-        ...CARD.base,
-        marginBottom: SPACE.md,
-        padding: isMobile ? SPACE.md : SPACE.lg,
-        background: COLORS.panelSoft,
-      }}
-    >
+<section
+  className="active-ticket-panel"
+  style={{
+    ...CARD.base,
+    marginBottom: SPACE.md,
+    padding: SPACE.sm,
+    background: COLORS.panelSoft,
+  }}
+>
       <div
         style={{
           display: "flex",
           flexDirection: isMobile ? "column" : "row",
           alignItems: isMobile ? "stretch" : "flex-start",
           justifyContent: "space-between",
-          gap: SPACE.lg,
+          gap: SPACE.md,
         }}
       >
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
           <div
   style={{
     marginBottom: SPACE.xs,
@@ -4130,6 +4306,7 @@ onClick={() => {
     color: COLORS.text,
     fontSize: STATE4_TEXT.title,
     lineHeight: 1.25,
+    overflowWrap: "anywhere",
   }}
 >
   {mode === "investigation" ? (
@@ -4148,11 +4325,12 @@ onClick={() => {
 </h2>
 
           <div
-  style={{
-    display: "grid",
-    gap: SPACE.sm,
-    marginTop: SPACE.md,
-  }}
+style={{
+  display: "grid",
+  gap: SPACE.xs,
+  marginTop: SPACE.sm,
+  minWidth: 0,
+}}
 >
   {mode === "investigation" ? (
     <div
@@ -4160,6 +4338,8 @@ onClick={() => {
         color: COLORS.body,
         fontSize: STATE4_TEXT.body,
         lineHeight: STATE4_TEXT.lineHeight,
+        minWidth: 0,
+        overflowWrap: "anywhere",
       }}
     >
       <strong
@@ -4178,6 +4358,8 @@ onClick={() => {
           color: COLORS.body,
           fontSize: STATE4_TEXT.body,
           lineHeight: STATE4_TEXT.lineHeight,
+          minWidth: 0,
+          overflowWrap: "anywhere",
         }}
       >
         <strong
@@ -4196,6 +4378,8 @@ onClick={() => {
           color: COLORS.body,
           fontSize: STATE4_TEXT.body,
           lineHeight: STATE4_TEXT.lineHeight,
+          minWidth: 0,
+          overflowWrap: "anywhere",
         }}
       >
         <strong
@@ -4292,39 +4476,31 @@ onClick={() => {
 
 {state.executionState === "RUNNING" &&
   !(isMobile && showMobileProcedureHelp) && (
-  <section
-    style={{
-      ...CARD.base,
-      marginBottom: SPACE.md,
-      padding: SPACE.lg,
-    }}
-  >
-<h3
+<section
+  className="active-conversation-panel"
   style={{
-    margin: `0 0 ${SPACE.md}`,
-    color: COLORS.text,
-    fontSize: STATE4_TEXT.section,
-    lineHeight: 1.25,
+    ...CARD.base,
+    marginBottom: SPACE.md,
+    padding: SPACE.md,
+    textAlign: "left",
   }}
 >
-  Conversation
-</h3>
-
-<div
-  style={{
-    display: "grid",
-    gridTemplateColumns: isMobile ? "1fr" : "1fr 280px",
-    gap: isMobile ? SPACE.md : SPACE.lg,
-    alignItems: "start",
-  }}
->
+<div className="active-workspace-grid">
+  <div className="active-conversation-column">
+    <h3
+      className="active-conversation-heading"
+      style={{
+        margin: `0 0 ${SPACE.md}`,
+        color: COLORS.text,
+        fontSize: STATE4_TEXT.section,
+        lineHeight: 1.25,
+      }}
+    >
+      Conversation
+    </h3>
 <div
   ref={conversationRef}
-  style={{
-    maxHeight: isMobile ? "none" : "320px",
-    overflowY: isMobile ? "visible" : "auto",
-    paddingRight: isMobile ? 0 : SPACE.sm,
-  }}
+  className="active-conversation-log"
 >
 <div
   style={{
@@ -4335,20 +4511,19 @@ onClick={() => {
   }}
 >
           {log.map((line, index) =>
-            renderConversationItem(line, index, mode)
+            renderConversationItem(
+            line,
+            index,
+            mode,
+            annotationsVisible,
+            handleAnnotationsVisibilityChange
+          )
           )}
         </div>
       </div>
+    </div>
 
-<aside
-  style={{
-    borderLeft: isMobile ? "none" : `1px solid ${COLORS.border}`,
-    borderTop: isMobile ? `1px solid ${COLORS.border}` : "none",
-    paddingLeft: isMobile ? 0 : SPACE.lg,
-    paddingTop: isMobile ? SPACE.md : 0,
-    minWidth: 0,
-  }}
->
+<aside className="active-evidence-panel">
   <div
     style={{
       display: "flex",
@@ -4445,13 +4620,7 @@ onClick={() => {
     )}
   </div>
 
-  <div
-    style={{
-      maxHeight: isMobile ? "none" : "245px",
-      overflowY: isMobile ? "visible" : "auto",
-      paddingRight: isMobile ? 0 : SPACE.sm,
-    }}
-  >
+<div className="active-evidence-content">
     {state.evidence.length === 0 ? (
       <div
         style={{
@@ -4501,7 +4670,7 @@ onClick={() => {
             fontWeight: "bold",
           }}
         >
-          Parser accepts these expressions:
+          Accepted inputs for this step:
         </div>
 
         {parserAliasHelp.map((item) => (
@@ -4534,9 +4703,11 @@ onClick={() => {
 {state.executionState === "RUNNING" &&
   !(isMobile && showMobileProcedureHelp) && (
 <section
+  className="active-command-panel"
   style={{
-    marginBottom: SPACE.md,
-    padding: isMobile ? SPACE.md : SPACE.lg,
+    marginBottom: SPACE.sm,
+    padding: SPACE.sm,
+    textAlign: "left",
     border: `1px solid ${COLORS.successDark}`,
     borderRadius: RADIUS.card,
     background: "rgba(22, 101, 52, 0.08)",
@@ -4546,96 +4717,66 @@ onClick={() => {
   style={{
     margin: `0 0 ${SPACE.sm}`,
     color: COLORS.text,
-    fontSize: STATE4_TEXT.section,
-    lineHeight: 1.25,
-  }}
->
-  Current Decision
-</h3>
-
-<div
-  style={{
-    marginBottom: SPACE.md,
-    color: COLORS.text,
-    fontSize: STATE4_TEXT.section,
+    fontSize: STATE4_TEXT.body,
     lineHeight: 1.25,
     fontWeight: 700,
   }}
 >
-      {state.runLog.length === 0
-        ? "What is your first troubleshooting step?"
-        : "What’s your next step?"}
-    </div>
+  Current Decision —{" "}
+  {state.runLog.length === 0
+    ? "What is your first troubleshooting step?"
+    : "What’s your next step?"}
+</h3>
 
-    <div
+<form
+  onSubmit={(e) => {
+    e.preventDefault();
+    runCommand();
+  }}
   style={{
     display: "flex",
-    flexDirection: isMobile ? "column" : "row",
+    alignItems: "center",
+    flexWrap: "wrap",
     gap: SPACE.sm,
   }}
 >
-      <input
-        ref={commandInputRef}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            runCommand();
-          }
-        }}
-        placeholder="Enter your procedure..."
-        style={{
-          flex: 1,
-          boxSizing: "border-box",
-          fontFamily: "monospace",
-          fontSize: isMobile ? "16px" : TEXT.body,
-          background: "transparent",
-          color: COLORS.text,
-          border: `1px solid ${COLORS.border}`,
-          borderRadius: RADIUS.button,
-          padding: "10px 12px",
-        }}
-      />
+  <input
+    ref={commandInputRef}
+    value={input}
+    onChange={(e) => setInput(e.target.value)}
+    placeholder="Enter your procedure..."
+    enterKeyHint="send"
+    aria-label="Enter your procedure"
+    style={{
+      flex: "1 1 180px",
+      minWidth: 0,
+      boxSizing: "border-box",
+      fontFamily: "monospace",
+      fontSize: isMobile ? "16px" : TEXT.detail,
+      background: "transparent",
+      color: COLORS.text,
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: RADIUS.button,
+      padding: "6px 12px",
+      minHeight: isMobile ? "44px" : "30px",
+    }}
+  />
 
-      <button
-        onClick={() => runCommand()}
-        style={{
-          ...BUTTON.secondary,
-          width: isMobile ? "100%" : "auto",
-        }}
-      >
-        Enter
-      </button>
-    </div>
-
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        flexWrap: "wrap",
-        gap: SPACE.sm,
-        marginTop: SPACE.sm,
-        color: COLORS.muted,
-        fontSize: TEXT.label,
-      }}
-    >
-      {visibleCommands.map((command, index) => (
-        <span key={command}>
-          {index > 0 && (
-            <span
-              aria-hidden="true"
-              style={{
-                marginRight: SPACE.sm,
-                color: COLORS.muted,
-              }}
-            >
-              •
-            </span>
-          )}
-          {command}
-        </span>
-      ))}
-    </div>
+  <span
+    style={{
+      color: COLORS.muted,
+      fontSize: TEXT.label,
+      whiteSpace: "nowrap",
+    }}
+  >
+    {visibleCommands
+      .filter((command) =>
+        command === "quit" ||
+        (command === "restart" && mode !== "assessment")
+      )
+      .join(" · ")}
+  </span>
+</form>
 
     </section>
 )}
@@ -4679,7 +4820,13 @@ onClick={() => {
         }}
       >
         {log.map((line, index) =>
-          renderConversationItem(line, index, mode)
+          renderConversationItem(
+          line,
+          index,
+          mode,
+          annotationsVisible,
+          handleAnnotationsVisibilityChange
+        )
         )}
       </div>
     </div>

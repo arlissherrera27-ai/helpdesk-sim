@@ -457,6 +457,214 @@ test("Blocks duplicate lint file records", () => {
   );
 });
 
+function largeSourceLines() {
+  return Array.from(
+    { length: 6321 },
+    (_, index) => `source line ${index + 1}`
+  );
+}
+
+test("Accepts historical diagnostics after a large-file insertion", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after.splice(100, 0, "inserted line");
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(5000)])],
+    [record(after.join("\n"), [atLine(5001)])]
+  );
+
+  expectPass(result);
+  assert.equal(result.matched, 1);
+});
+
+test("Accepts historical diagnostics after a large-file deletion", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after.splice(100, 1);
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(5000)])],
+    [record(after.join("\n"), [atLine(4999)])]
+  );
+
+  expectPass(result);
+  assert.equal(result.matched, 1);
+});
+
+test("Blocks ambiguous duplicate insertions in large files", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after.splice(4999, 0, before[4999]);
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(5000)])],
+    [record(after.join("\n"), [atLine(5000)])]
+  );
+
+  assert.equal(result.status, 2);
+  assert.equal(result.uncertain.length, 1);
+});
+
+test("Blocks ambiguous duplicate deletions in large files", () => {
+  const after = largeSourceLines();
+  const before = [...after];
+
+  before.splice(4999, 0, after[4999]);
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(5000)])],
+    [record(after.join("\n"), [atLine(5000)])]
+  );
+
+  assert.equal(result.status, 2);
+  assert.equal(result.uncertain.length, 1);
+});
+
+test("Rejects relocated diagnostics despite equal totals in large files", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after.splice(100, 0, "inserted line");
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(5000)])],
+    [record(after.join("\n"), [atLine(5002)])]
+  );
+
+  expectRegression(result, "NEW");
+});
+
+test("Blocks unproven diagnostics on inserted lines in large files", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after.splice(100, 0, "inserted line");
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(5000)])],
+    [record(after.join("\n"), [atLine(101)])]
+  );
+
+  assert.equal(result.status, 2);
+  assert.equal(result.uncertain.length, 1);
+});
+
+test("Rejects worsened historical diagnostics in large files", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after.splice(100, 0, "inserted line");
+
+  const result = compareDiagnostics(
+    [
+      record(before.join("\n"), [
+        atLine(5000, { severity: 1 }),
+      ]),
+    ],
+    [
+      record(after.join("\n"), [
+        atLine(5001, { severity: 2 }),
+      ]),
+    ]
+  );
+
+  expectRegression(result, "WORSENED");
+});
+
+test("Accepts historical diagnostics after large mixed source edits", () => {
+  const before = largeSourceLines().slice(0, 2800);
+  const after = [...before];
+
+  after[100] = "replacement line";
+  after.splice(200, 0, "inserted line");
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(2500)])],
+    [record(after.join("\n"), [atLine(2501)])]
+  );
+
+  assert.equal(result.status, 0);
+  assert.equal(result.matched, 1);
+  assert.equal(result.regressions.length, 0);
+  assert.equal(result.uncertain.length, 0);
+});
+
+test("Blocks changed diagnostic lines within expanded capacity", () => {
+  const before = largeSourceLines().slice(0, 2800);
+  const after = [...before];
+
+  after[100] = "replacement line";
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(101)])],
+    [record(after.join("\n"), [atLine(101)])]
+  );
+
+  assert.equal(result.status, 2);
+  assert.equal(result.uncertain.length, 1);
+});
+
+test("Blocks ambiguous diagnostic matches within expanded capacity", () => {
+  const before = largeSourceLines().slice(0, 2800);
+
+  before[2499] = before[2500];
+
+  const after = [...before];
+
+  after[100] = "replacement line";
+  after.splice(2499, 1);
+
+  const result = compareDiagnostics(
+    [record(before.join("\n"), [atLine(2500)])],
+    [record(after.join("\n"), [atLine(2500)])]
+  );
+
+  assert.equal(result.status, 2);
+  assert.equal(result.uncertain.length, 1);
+});
+
+test("Rejects worsened diagnostics within expanded capacity", () => {
+  const before = largeSourceLines().slice(0, 2800);
+  const after = [...before];
+
+  after[100] = "replacement line";
+
+  const result = compareDiagnostics(
+    [
+      record(before.join("\n"), [
+        atLine(2500, { severity: 1 }),
+      ]),
+    ],
+    [
+      record(after.join("\n"), [
+        atLine(2500, { severity: 2 }),
+      ]),
+    ]
+  );
+
+  expectRegression(result, "WORSENED");
+});
+
+test("Preserves the safety limit for unsupported large-file comparisons", () => {
+  const before = largeSourceLines();
+  const after = [...before];
+
+  after[100] = "replacement line";
+
+  assert.throws(
+    () =>
+      compareDiagnostics(
+        [record(before.join("\n"), [atLine(5000)])],
+        [record(after.join("\n"), [atLine(5000)])]
+      ),
+    /Source comparison exceeds safe comparison limits/
+  );
+});
+
 function fingerprint(filename) {
   return createHash("sha256")
     .update(fs.readFileSync(filename))

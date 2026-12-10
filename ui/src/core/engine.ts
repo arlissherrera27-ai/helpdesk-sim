@@ -102,18 +102,7 @@ function mergeEvidence(
 
 // Engine: runs the pipeline (Parse → Decide → Execute → Update).
 export function handleInput(state: SimState, inputRaw: string): EngineOutput {
-  const parsedCommand = parseCommand(inputRaw);
-  const normalizedInput = inputRaw.trim().toLowerCase();
-  const command =
-    state.scenario === "network_printer_not_printing" &&
-    normalizedInput === "ping 192.168.1.60"
-      ? parseCommand("ping_printer")
-      : state.scenario === "tcp_port_connectivity" &&
-          (normalizedInput === "ping 192.168.1.50" ||
-            normalizedInput === "test-netconnection 192.168.1.50 -port 443" ||
-            normalizedInput === "test-netconnection 192.168.1.50 -port 8443")
-        ? parsedCommand
-        : parsedCommand;
+  const command = parseCommand(inputRaw);
   const procedureOccurrenceIndex =
     state.scenario === "dhcp_apipa_troubleshooting" ||
     state.scenario === "dns_lookup_website_not_opening" ||
@@ -307,7 +296,11 @@ if (decision.kind === "DENY") {
 
       if (state.executionState === "LOBBY") {
         if (state.scenario === null) {
-          commands = ["select <scenario>", "status", "help"];
+          commands = [
+            "select <scenario ID> (replace with valid ID; or use the scenario chooser)",
+            "status",
+            "help",
+          ];
         } else {
           commands = ["start", "status", "help"];
         }

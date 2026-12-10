@@ -44,7 +44,7 @@ const practiceMarkup = renderToStaticMarkup(
 assert(practiceMarkup.includes("System Results"), "System result section is missing.");
 assert(practiceMarkup.includes("network.gateway"), "Stable technical line ID is missing.");
 assert(practiceMarkup.includes('aria-expanded="false"'), "Educational controls must start collapsed.");
-assert(practiceMarkup.includes("Show Annotations"), "Annotation control is missing.");
+assert(practiceMarkup.includes("Show Technical Explanations"), "Annotation control is missing.");
 assert(practiceMarkup.includes("Learn More"), "Learn More control is missing.");
 assert(!practiceMarkup.includes("Annotation fixture content."), "Collapsed annotations should remain hidden.");
 assert(!practiceMarkup.includes("How-to fixture content."), "Collapsed lessons should remain hidden.");
@@ -61,7 +61,7 @@ assert(expandedMarkup.includes("System Results"), "Expanded presentation conceal
 assert(expandedMarkup.includes("network.gateway"), "Expanded presentation concealed Technical Output.");
 assert(expandedMarkup.includes("Annotation fixture content."), "Expanded presentation did not render annotation content.");
 assert(expandedMarkup.includes('aria-expanded="true"'), "Expanded presentation did not report expanded controls.");
-assert(expandedMarkup.includes("Hide Annotations"), "Expanded annotation control state is incorrect.");
+assert(expandedMarkup.includes("Hide Technical Explanations"), "Expanded annotation control state is incorrect.");
 assert(expandedMarkup.includes("Hide Learn More"), "Expanded Learn More control state is incorrect.");
 assert(expandedMarkup.includes("How-to fixture content."), "Expanded How to Execute content is missing.");
 assert(expandedMarkup.includes("Mechanism fixture content."), "Expanded What It Does and How content is missing.");
@@ -81,7 +81,7 @@ const restrictedMarkup = renderToStaticMarkup(
 assert(restrictedMarkup.includes("Approved system result."), "Restricted presentation concealed System Results.");
 assert(restrictedMarkup.includes("network.gateway"), "Restricted presentation concealed Technical Output.");
 assert(!restrictedMarkup.includes("Annotation fixture content."), "Restricted presentation exposed annotation content.");
-assert(!restrictedMarkup.includes("Show Annotations"), "Restricted presentation exposed the annotation control.");
+assert(!restrictedMarkup.includes("Show Technical Explanations"), "Restricted presentation exposed the annotation control.");
 assert(!restrictedMarkup.includes("Learn More"), "Restricted presentation exposed the Learn More control.");
 assert(!restrictedMarkup.includes("How-to fixture content."), "Restricted presentation exposed Learn More content.");
 
@@ -122,7 +122,7 @@ const assessmentMarkup = renderToStaticMarkup(
 );
 
 assert(assessmentMarkup.includes("Approved system result."), "Non-Practice result was hidden.");
-assert(!assessmentMarkup.includes("Show Annotations"), "Annotations appeared outside Practice.");
+assert(!assessmentMarkup.includes("Show Technical Explanations"), "Annotations appeared outside Practice.");
 assert(!assessmentMarkup.includes("Learn More"), "Learn More appeared outside Practice.");
 
 const annotationMarkup = renderToStaticMarkup(
@@ -175,8 +175,8 @@ const emptyMarkup = renderToStaticMarkup(
   })
 );
 
-assert(emptyMarkup.includes("Hide Annotations"), "Expanded empty annotation control is unavailable.");
-assert(emptyMarkup.includes("No approved annotations have been added to this procedure."), "Empty annotation message is missing.");
+assert(emptyMarkup.includes("Hide Technical Explanations"), "Expanded empty annotation control is unavailable.");
+assert(emptyMarkup.includes("No technical explanations are available for this procedure."), "Empty annotation message is missing.");
 assert(emptyMarkup.includes("Hide Learn More"), "Expanded empty Learn More control is unavailable.");
 assert(emptyMarkup.includes("No approved content has been added to this section."), "Empty Learn More message is missing.");
 assert(emptyMarkup.includes("Result remains available."), "Empty education data concealed the result.");

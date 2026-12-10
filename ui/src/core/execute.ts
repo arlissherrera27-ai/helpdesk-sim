@@ -258,6 +258,7 @@ export function executePlan(
         result: null,
         scenarioFacts: facts,
         investigationTicket: null,
+        assessmentIntegrity: "maintained",
         procedureHelpOpenedCount: 0,
         procedureHelpUsedDuring: [],
         evidence: [],

@@ -281,6 +281,62 @@ async function collectLint(root) {
   };
 }
 
+// Efficiently match pure line insertions or deletions.
+// Accept only matches shared by every valid alignment.
+function createSubsequenceMatcher(before, after) {
+  const insertion = before.length <= after.length;
+  const shorter = insertion ? before : after;
+  const longer = insertion ? after : before;
+
+  const earliest = new Int32Array(shorter.length);
+  const latest = new Int32Array(shorter.length);
+
+  let cursor = 0;
+
+  for (let i = 0; i < shorter.length; i++) {
+    while (
+      cursor < longer.length &&
+      longer[cursor] !== shorter[i]
+    ) {
+      cursor++;
+    }
+
+    if (cursor === longer.length) {
+      return null;
+    }
+
+    earliest[i] = cursor;
+    cursor++;
+  }
+
+  cursor = longer.length - 1;
+
+  for (let i = shorter.length - 1; i >= 0; i--) {
+    while (longer[cursor] !== shorter[i]) {
+      cursor--;
+    }
+
+    latest[i] = cursor;
+    cursor--;
+  }
+
+  const mapping = new Map();
+
+  for (let i = 0; i < shorter.length; i++) {
+    if (earliest[i] !== latest[i]) {
+      continue;
+    }
+
+    if (insertion) {
+      mapping.set(earliest[i] + 1, i + 1);
+    } else {
+      mapping.set(i + 1, earliest[i] + 1);
+    }
+  }
+
+  return (line) => mapping.get(line) ?? null;
+}
+
 // Match unchanged source lines between two versions.
 // Ambiguous matches are deliberately not accepted.
 function createLineMatcher(beforeSource, afterSource) {
@@ -291,18 +347,30 @@ function createLineMatcher(beforeSource, afterSource) {
     return (line) => line;
   }
 
+  const efficientMatcher = createSubsequenceMatcher(
+    before,
+    after
+  );
+
+  if (efficientMatcher) {
+    return efficientMatcher;
+  }
+
   const n = before.length;
   const m = after.length;
   const width = m + 1;
   const cells = (n + 1) * width;
 
+  // Preserve the existing memory budget while supporting
+  // larger source comparisons. Under this cell limit,
+  // alignment lengths safely fit within 16-bit integers.
   requireCondition(
-    cells <= 4_000_000,
+    cells <= 8_000_000,
     "Source comparison exceeds safe comparison limits."
   );
 
-  const prefix = new Uint32Array(cells);
-  const suffix = new Uint32Array(cells);
+  const prefix = new Uint16Array(cells);
+  const suffix = new Uint16Array(cells);
 
   const index = (i, j) => i * width + j;
 

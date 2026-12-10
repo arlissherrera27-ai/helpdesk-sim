@@ -66,7 +66,6 @@ export const COMMAND_ALIASES: Record<string, ProcedureCommandKind> = {
 
   "set password": "set_new_password",
   "password set": "set_new_password",
-  "password reset": "set_new_password",
   "set new password": "set_new_password",
   "new password set": "set_new_password",
   "change password": "set_new_password",
@@ -162,7 +161,6 @@ export const COMMAND_ALIASES: Record<string, ProcedureCommandKind> = {
 
   "check mailbox storage": "check_mailbox_storage",
   "mailbox storage check": "check_mailbox_storage",
-  "check mailbox": "check_mailbox_storage",
   "mailbox check": "check_mailbox_storage",
   "check email storage": "check_mailbox_storage",
   "check mailbox space": "check_mailbox_storage",
@@ -182,7 +180,6 @@ export const COMMAND_ALIASES: Record<string, ProcedureCommandKind> = {
   "archive old emails": "archive_old_emails",
   "old emails archive": "archive_old_emails",
   "archive emails": "archive_old_emails",
-  "clear old emails": "archive_old_emails",
 
   "check sync settings": "check_sync_settings",
   "sync settings check": "check_sync_settings",
@@ -352,7 +349,7 @@ export const COMMAND_ALIASES: Record<string, ProcedureCommandKind> = {
   "change stored password":
     "update_saved_credentials",
   "remove saved password":
-    "update_saved_credentials",
+    "remove_outdated_credential",
   "fix saved credentials":
     "update_saved_credentials",
 
@@ -1209,6 +1206,100 @@ export const COMMAND_ALIASES: Record<string, ProcedureCommandKind> = {
   "confirm webcam": "test_webcam",
 };
 
+const WIN_RUN_PREFIXES = [
+  "win+r",
+  "win + r",
+  "win+ r",
+  "win +r",
+  "windows+r",
+  "windows + r",
+  "windows+ r",
+  "windows +r",
+] as const;
+
+const WIN_RUN_COMMANDS: ReadonlyArray<
+  readonly [string, ProcedureCommandKind]
+> = [
+  ["cmd", "open_command_prompt"],
+  ["cmd.exe", "open_command_prompt"],
+  ["powershell", "open_powershell"],
+  ["powershell.exe", "open_powershell"],
+  ["dsa.msc", "open_active_directory"],
+  ["taskmgr", "inspect_task_manager"],
+  ["taskmgr.exe", "inspect_task_manager"],
+  ["resmon", "inspect_resource_monitor"],
+  ["resmon.exe", "inspect_resource_monitor"],
+  ["ms-settings:network-status", "check_network_status"],
+  ["explorer.exe shell:mycomputerfolder", "check_disk_space"],
+];
+
+for (const prefix of WIN_RUN_PREFIXES) {
+  for (const [command, kind] of WIN_RUN_COMMANDS) {
+    COMMAND_ALIASES[`${prefix} ${command}`] = kind;
+  }
+}
+
+for (const controlKey of ["ctrl", "control"] as const) {
+  for (const escapeKey of ["esc", "escape"] as const) {
+    for (const firstPlusBefore of ["", " "] as const) {
+      for (const firstPlusAfter of ["", " "] as const) {
+        for (const secondPlusBefore of ["", " "] as const) {
+          for (const secondPlusAfter of ["", " "] as const) {
+            const alias =
+              `${controlKey}${firstPlusBefore}+${firstPlusAfter}` +
+              `shift${secondPlusBefore}+${secondPlusAfter}${escapeKey}`;
+
+            COMMAND_ALIASES[alias] = "inspect_task_manager";
+          }
+        }
+      }
+    }
+  }
+}
+
+const APPROVED_COMMAND_ALIASES: ReadonlyArray<
+  readonly [string, ProcedureCommandKind]
+> = [
+  ["cmd", "open_command_prompt"],
+  ["cmd.exe", "open_command_prompt"],
+  ["open command prompt", "open_command_prompt"],
+  ["powershell", "open_powershell"],
+  ["powershell.exe", "open_powershell"],
+  ["open powershell", "open_powershell"],
+  ["dsa.msc", "open_active_directory"],
+  ["open active directory", "open_active_directory"],
+  ["taskmgr", "inspect_task_manager"],
+  ["taskmgr.exe", "inspect_task_manager"],
+  ["ms-settings:network-status", "check_network_status"],
+  ["get-psdrive -psprovider filesystem", "check_disk_space"],
+  ["explorer.exe shell:mycomputerfolder", "check_disk_space"],
+  ["shutdown /r /t 0", "restart_workstation"],
+  ["ping 192.168.1.60", "ping_printer"],
+  ["ping printer", "ping_printer"],
+  ["open kb-204", "open_kb_204"],
+  ["open kb 204", "open_kb_204"],
+  ["open kb-205", "open_kb_app_connectivity"],
+  ["open kb 205", "open_kb_app_connectivity"],
+];
+
+for (const [alias, kind] of APPROVED_COMMAND_ALIASES) {
+  COMMAND_ALIASES[alias] = kind;
+}
+
+const STRUCTURED_TECHNICAL_INPUT_PREFIX =
+  /^(?:ipconfig|ping|nslookup|cmd(?:\.exe)?|powershell(?:\.exe)?|taskmgr(?:\.exe)?|dsa\.msc|resmon(?:\.exe)?|ms-settings:network-status|get-psdrive|explorer\.exe|shutdown|test-netconnection|netstat|tasklist)(?:$|[\s/|,-])/;
+const WINDOWS_RUN_INPUT_PREFIX = /^(?:win|windows)\s*\+\s*r(?:$|\s)/;
+const TASK_MANAGER_SHORTCUT_INPUT =
+  /^(?:ctrl|control)\s*\+\s*shift\s*\+\s*(?:esc|escape)$/;
+
+function containsStructuredTechnicalFragment(input: string): boolean {
+  return (
+    STRUCTURED_TECHNICAL_INPUT_PREFIX.test(input) ||
+    WINDOWS_RUN_INPUT_PREFIX.test(input) ||
+    TASK_MANAGER_SHORTCUT_INPUT.test(input)
+  );
+}
+
 type ProcedureCommand = Extract<
   Command,
   { kind: ProcedureCommandKind }
@@ -1336,17 +1427,20 @@ export function parseCommand(inputRaw: string): Command {
     COMMAND_ALIASES[lower] || lookupCommandDef(normalizedFullCommand),
   );
 
-  if (
-    !fullCommandMatched &&
-    /^(?:ipconfig|ping|nslookup)(?:\s|$)/.test(lower)
-  ) {
-    return { kind: "unknown", rawInput: inputRaw };
-  }
-
   const separatedParts = lower
     .split(/\s*[-/|,]\s*/)
     .map((part) => part.trim())
     .filter(Boolean);
+
+  if (
+    !fullCommandMatched &&
+    (
+      containsStructuredTechnicalFragment(lower) ||
+      separatedParts.some(containsStructuredTechnicalFragment)
+    )
+  ) {
+    return { kind: "unknown", rawInput: inputRaw };
+  }
 
   const matchedPart = fullCommandMatched
     ? lower

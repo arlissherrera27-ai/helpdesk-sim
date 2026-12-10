@@ -17,6 +17,8 @@ export type ProcedureResultProps = {
   learnMore?: Partial<ProcedureLearnMoreContent>;
   showEducationalContainers?: boolean;
   defaultExpanded?: boolean;
+annotationsVisible?: boolean;
+onAnnotationsVisibilityChange?: (visible: boolean) => void;
 };
 
 export default function ProcedureResult({
@@ -28,9 +30,15 @@ export default function ProcedureResult({
   annotations = [],
   learnMore,
   showEducationalContainers = false,
-  defaultExpanded = false,
+defaultExpanded = false,
+annotationsVisible,
+onAnnotationsVisibilityChange,
 }: ProcedureResultProps) {
-  const [annotationsOpen, setAnnotationsOpen] = useState(defaultExpanded);
+  const [localAnnotationsOpen, setLocalAnnotationsOpen] =
+    useState(defaultExpanded);
+
+  const annotationsOpen =
+    annotationsVisible ?? localAnnotationsOpen;
   const [learnMoreOpen, setLearnMoreOpen] = useState(defaultExpanded);
   const annotationsId = useId();
   const learnMoreId = useId();
@@ -61,7 +69,15 @@ export default function ProcedureResult({
       )}
 
       {technicalLines ? (
-        <div className="procedure-result__technical-lines" aria-label="Simulated technical output">
+        <div
+  className="procedure-result__technical-lines"
+  aria-label="Simulated technical output"
+  data-annotations-visible={
+    showEducationalContainers &&
+    annotationsOpen &&
+    attachedAnnotationCount > 0
+  }
+>
           {technicalLines.map((line) => (
             <TechnicalOutputLineResult
               key={line.id}
@@ -79,21 +95,31 @@ export default function ProcedureResult({
 
       {showEducationalContainers && (
         <>
-          <section className="procedure-result__education" aria-label="Side Annotations">
+          <section className="procedure-result__education" aria-label="Technical Explanations">
             <button
               type="button"
               className="procedure-result__toggle"
               aria-expanded={annotationsOpen}
               aria-controls={annotationsId}
-              onClick={() => setAnnotationsOpen((open) => !open)}
+              onClick={() => {
+  const nextVisibility = !annotationsOpen;
+
+  if (onAnnotationsVisibilityChange) {
+    onAnnotationsVisibilityChange(nextVisibility);
+  } else {
+    setLocalAnnotationsOpen(nextVisibility);
+  }
+}}
             >
-              {annotationsOpen ? "Hide Annotations" : "Show Annotations"}
+              {annotationsOpen
+                ? "Hide Technical Explanations"
+                : "Show Technical Explanations"}
             </button>
             {annotationsOpen && (
               <div id={annotationsId}>
                 {attachedAnnotationCount === 0 && (
                   <p className="procedure-result__empty">
-                    No approved annotations have been added to this procedure.
+                    No technical explanations are available for this procedure.
                   </p>
                 )}
               </div>

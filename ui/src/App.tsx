@@ -632,6 +632,8 @@ const [validationReportOriginMode, setValidationReportOriginMode] =
 const [validationReportOriginScenarioId, setValidationReportOriginScenarioId] =
   useState<string | null>(null);
 
+const developerToolsEnabled =
+  import.meta.env.VITE_ENABLE_DEVELOPER_TOOLS === "true";
 const [showDeveloperTools, setShowDeveloperTools] = useState(false);
 const [scenarioValidationRunKey, setScenarioValidationRunKey] = useState(0);
 
@@ -1341,7 +1343,7 @@ const previewScenarioDetails = scenarioTree
   );
 
 function runCurrentScenarioValidation() {
-  if (!previewScenarioDetails) {
+  if (!developerToolsEnabled || !previewScenarioDetails) {
     return;
   }
 
@@ -3810,6 +3812,7 @@ onClick={() => {
     Accept Ticket
   </button>
 
+  {developerToolsEnabled && (
   <div
     style={{
       marginTop: SPACE.lg,
@@ -4193,6 +4196,7 @@ onClick={() => {
       </div>
     )}
   </div>
+  )}
 </div>
 
                 </section>
